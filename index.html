@@ -1,0 +1,159 @@
+<article class="tn-profile" aria-label="Perfil del bosque">
+  <div class="tn-banner" style="--banner-url: url('https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1400&q=80');"></div>
+
+  <div class="tn-container">
+    <header class="tn-header">
+        <link rel="stylesheet" href="styles.css">
+      <div class="tn-avatar-wrap">
+        <img class="tn-avatar" src="assets/perfil-bosque.png" alt="Logo del bosque">
+      </div>
+
+      <div class="tn-identity">
+        <p class="tn-kicker">El bosque de</p>
+        <h1 class="tn-title" id="forest-name">LOGISTICS</h1>
+        <p class="tn-desc" id="forest-desc">
+          Conectando el mundo digital con la naturaleza, juntos por un futuro sostenible.
+        </p>
+        <div class="tn-meta">
+          <span class="tn-meta__item">📍 <span id="forest-location">España</span></span>
+          <a class="tn-meta__item tn-link" id="forest-url" href="https://example.com/sectores/industria" target="_blank" rel="noopener">
+            🌐 https://www.example.com/sectores/industria
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <section class="tn-kpis" aria-label="Indicadores del bosque">
+      <div class="tn-kpi">
+        <span class="tn-kpi__label">Árboles</span>
+        <strong class="tn-kpi__value" id="kpi-trees">86</strong>
+      </div>
+      <div class="tn-kpi">
+        <span class="tn-kpi__label">Este mes</span>
+        <strong class="tn-kpi__value" id="kpi-month">—</strong>
+      </div>
+      <div class="tn-kpi">
+        <span class="tn-kpi__label">CO₂ compensado</span>
+        <strong class="tn-kpi__value" id="kpi-co2">—</strong>
+      </div>
+    </section>
+
+    <section class="tn-feed" aria-label="Publicaciones de árboles plantados">
+      <div id="forest-posts" class="tn-posts">
+        <!-- Ejemplo visual alineado con la captura -->
+        <article class="tn-post">
+          <div class="tn-post__head">
+            <p class="tn-post__summary">
+              <strong>LOGISTICS</strong> plantó <a href="#">3 Árboles</a>
+            </p>
+            <span class="tn-post__badge">3 🌳</span>
+          </div>
+          <img class="tn-post__media" src="assets/plantacion-ejemplo.jpg" alt="Plantación de árboles" loading="lazy">
+          <p class="tn-post__caption">Siembra comunitaria registrada en el perfil.</p>
+        </article>
+      </div>
+    </section>
+  </div>
+</article>
+
+<script>
+  const SLUG = "smart-logistics";
+  const COUNTER_URL = `https://tree-nation.com/api/forests/${SLUG}/tree_counter`;
+  const MONTH_URL   = `https://tree-nation.com/api/forests/${SLUG}/tree_counter/month`;
+  const RSS_URL     = `https://tree-nation.com/rss/profile/${SLUG}/updates`;
+  const RSS2JSON    = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(RSS_URL)}`;
+  const RECARGA_MS  = 24 * 60 * 60 * 1000;
+
+  const fmt = (n) => Number.isFinite(Number(n)) ? Number(n).toLocaleString("es-ES") : "—";
+
+  function formatearFecha(pubDate) {
+    if (!pubDate) return "";
+    const d = new Date(pubDate);
+    if (isNaN(d)) return "";
+    return d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function limpiarTexto(html) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html || "";
+    return (tmp.textContent || tmp.innerText || "")
+      .replace(/\(Feed generated with[\s\S]*/i, "")
+      .trim();
+  }
+
+  function escHtml(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function extraerImagen(item, resumenHtml) {
+    if (item.enclosure && item.enclosure.link) return item.enclosure.link;
+    if (item.thumbnail) return item.thumbnail;
+    const tmp = document.createElement("div");
+    tmp.innerHTML = resumenHtml || "";
+    const img = tmp.querySelector("img[src]");
+    return img ? img.getAttribute("src") : "";
+  }
+
+  async function cargarContadores() {
+    for (const [url, id] of [[COUNTER_URL, "kpi-trees"], [MONTH_URL, "kpi-month"]]) {
+      try {
+        const resp = await fetch(url, { headers: { Accept: "application/json" } });
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        const val = data.total ?? data.tree_count ?? data.count ?? Object.values(data)[0];
+        if (val !== undefined) document.getElementById(id).textContent = fmt(val);
+      } catch (_) {
+        // Si CORS bloquea el contador en navegador, conserva el valor inicial del HTML
+      }
+    }
+  }
+
+  async function cargarPublicaciones() {
+    const container = document.getElementById("forest-posts");
+    const forestName = document.getElementById("forest-name")?.textContent.trim() || "Bosque";
+
+    try {
+      const resp = await fetch(RSS2JSON, { cache: "no-store" });
+      const data = await resp.json();
+      if (data.status !== "ok" || !Array.isArray(data.items) || !data.items.length) return;
+
+      container.innerHTML = data.items.slice(0, 6).map((item) => {
+        const titulo = item.title || "Publicación";
+        const link = item.link || "#";
+        const fecha = formatearFecha(item.pubDate);
+        const resumen = limpiarTexto(item.description);
+        const img = extraerImagen(item, item.description);
+        const matchTrees = titulo.match(/(\d+)\s*(árbol|arbol|tree)/i);
+
+        return `
+          <article class="tn-post">
+            <div class="tn-post__head">
+              <div>
+                <p class="tn-post__summary">
+                  <strong>${escHtml(forestName)}</strong> ·
+                  <a href="${escHtml(link)}" target="_blank" rel="noopener">${escHtml(titulo)}</a>
+                </p>
+                ${fecha ? `<span class="tn-post__date">${escHtml(fecha)}</span>` : ""}
+              </div>
+              ${matchTrees ? `<span class="tn-post__badge">${escHtml(matchTrees[1])} 🌳</span>` : ""}
+            </div>
+            ${img ? `<img class="tn-post__media" src="${escHtml(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+            ${resumen ? `<p class="tn-post__caption">${escHtml(resumen)}</p>` : ""}
+          </article>
+        `;
+      }).join("");
+    } catch (e) {
+      console.warn("[Tree-Nation RSS]", e);
+    }
+  }
+
+  function actualizarTodo() {
+    cargarContadores();
+    cargarPublicaciones();
+  }
+
+  actualizarTodo();
+  setInterval(actualizarTodo, RECARGA_MS);
+</script>
