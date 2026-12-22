@@ -129,7 +129,9 @@
     } catch (_) { return "#"; }
   }
 
+  //COMENTADO, dado que el XML del RSS no trae imágenes, solamente title, description, link y pubDate. No trae enclosure, media: ni <img>
   // Busca la imagen de una publicación: enclosure -> thumbnail -> primera <img> del texto
+  /*
   function extraerImagen(item, resumenHtml) {
     if (item.enclosure && item.enclosure.link) return item.enclosure.link;
     if (item.thumbnail) return item.thumbnail;
@@ -138,6 +140,7 @@
     const img = tmp.querySelector("img[src]");
     return img ? img.getAttribute("src") : "";
   }
+    */
 
   // Caché en el navegador: guarda el último dato correcto para mostrarlo si falla la red
   const cacheSet = (k, v) => { try { localStorage.setItem("tn_" + k, JSON.stringify(v)); } catch (_) {} };
@@ -213,10 +216,7 @@
       const link    = urlSegura(item.link);
       const fecha   = formatearFecha(item.pubDate);
       const resumen = limpiarTexto(item.description);
-      const img     = extraerImagen(item, item.description);
-
-      // Si el título dice "3 árboles"/"3 trees", saca el número para la insignia 🌳
-      const matchTrees = titulo.match(/(\d+)\s*(árbol|arbol|tree)/i);
+      //const img     = extraerImagen(item, item.description); //Se comenta porque el RSS no trae imagenes
 
       return `
         <article class="tn-post">
@@ -228,14 +228,14 @@
               </p>
               ${fecha ? `<span class="tn-post__date">${escHtml(fecha)}</span>` : ""}
             </div>
-            ${matchTrees ? `<span class="tn-post__badge">${escHtml(matchTrees[1])} 🌳</span>` : ""}
           </div>
-          ${img ? `<img class="tn-post__media" src="${escHtml(urlSegura(img))}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+          ${/* img ? `<img class="tn-post__media" src="${escHtml(urlSegura(img))}" alt="" loading="lazy" onerror="this.remove()">` : "" //Comentado porque el RSS no trae imágenes: */ ""}
           ${resumen ? `<p class="tn-post__caption">${escHtml(resumen)}</p>` : ""}
         </article>
       `;
     }).join("");
   }
+
 
   // Descarga el feed, lo guarda en caché y lo pinta. Si falla, pinta lo guardado.
   async function cargarPublicaciones() {
