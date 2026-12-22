@@ -18,8 +18,12 @@
       </div>
 
       <div class="tn-identity">
-        <p class="tn-kicker">El bosque de</p>
-        <h1 class="tn-title" id="forest-name">SERVEO SMART LOGISTICS</h1>
+        <!--<p class="tn-kicker">El bosque de</p> -->
+        <h1 class="tn-title" id="forest-name">
+          <a class="tn-meta__item tn-link" id="forest-url" href="https://tree-nation.com/es/perfil/smart-logistics" target="_blank" rel="noopener">
+            🌐↗ BOSQUE SERVEO SMART LOGISTICS 
+          </a>
+        </h1>
         <p class="tn-desc" id="forest-desc">
           Conectando el mundo digital con la naturaleza, juntos por un futuro sostenible.
         </p>
@@ -34,15 +38,24 @@
 
     <!-- KPIs: se rellenan desde la API de Tree-Nation (el "—" es el estado antes de cargar) -->
     <section class="tn-kpis" aria-label="Indicadores del bosque">
-      <div class="tn-kpi">
+      <a class="tn-kpi tn-kpi--link" href="https://tree-nation.com/es/perfil/smart-logistics" target="_blank" rel="noopener">
         <span class="tn-kpi__label">Árboles</span>
         <strong class="tn-kpi__value" id="kpi-trees">—</strong>
-      </div>
-      <div class="tn-kpi">
+      </a>
+
+      <a class="tn-kpi tn-kpi--link" href="https://tree-nation.com/es/perfil/impacto/smart-logistics" target="_blank" rel="noopener">
         <span class="tn-kpi__label">CO₂ compensado</span>
         <strong class="tn-kpi__value" id="kpi-co2">—</strong>
-      </div>
+      </a>
+
     </section>
+
+    <nav class="tn-tabs" role="tablist" aria-label="Secciones del perfil">
+      <a class="tn-tab is-active" href="https://tree-nation.com/es/perfil/noticias/smart-logistics" target="_blank" rel="noopener">
+        Noticias
+      </a>
+    </nav>
+
 
     <!-- Publicaciones: se sustituye este texto por las del RSS en cuanto llegan -->
     <section class="tn-feed" aria-label="Publicaciones de árboles plantados">
@@ -199,6 +212,13 @@
      4. PUBLICACIONES (RSS)
      ═══════════════════════════════════════════════════════════════ */
 
+  function resaltarHashtags(textoEscapado) {
+    return textoEscapado.replace(
+      /(^|[\s(>])(#[\p{L}\p{N}_-]+)/gu,
+      '$1<span class="tn-hashtag">$2</span>'
+    );
+  }
+
   // Dibuja las tarjetas de publicaciones a partir de una lista de items del RSS
   function pintarPublicaciones(items) {
     const container  = document.getElementById("forest-posts");
@@ -223,18 +243,35 @@
           <div class="tn-post__head">
             <div>
               <p class="tn-post__summary">
+                <a href="${escHtml(link)}" target="_blank" rel="noopener">${escHtml(titulo)}</a>
+              </p>
+              ${fecha ? `<span class="tn-post__date">${escHtml(fecha)}</span>` : ""}
+            </div>
+          </div>
+          ${resumen ? `<p class="tn-post__caption">${resaltarHashtags(escHtml(resumen))}</p>` : ""}
+        </article>
+      `;
+    }).join("");
+
+    /*
+    He quitado la imagen, porque el RSS viene sin imagenes, y el nombre del bosque en cada publicación, ya que no son publicaciones nuestras
+    <article class="tn-post">
+          <div class="tn-post__head">
+            <div>
+              <p class="tn-post__summary">
                 <strong>${escHtml(forestName)}</strong> ·
                 <a href="${escHtml(link)}" target="_blank" rel="noopener">${escHtml(titulo)}</a>
               </p>
               ${fecha ? `<span class="tn-post__date">${escHtml(fecha)}</span>` : ""}
             </div>
           </div>
-          ${/* img ? `<img class="tn-post__media" src="${escHtml(urlSegura(img))}" alt="" loading="lazy" onerror="this.remove()">` : "" //Comentado porque el RSS no trae imágenes: */ ""}
-          ${resumen ? `<p class="tn-post__caption">${escHtml(resumen)}</p>` : ""}
+          ${img ? `<img class="tn-post__media" src="${escHtml(urlSegura(img))}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+          ${resumen ? `<p class="tn-post__caption">${resaltarHashtags(escHtml(resumen))}</p>` : ""}
         </article>
-      `;
-    }).join("");
+    */
   }
+
+  
 
 
   // Descarga el feed, lo guarda en caché y lo pinta. Si falla, pinta lo guardado.
@@ -247,8 +284,8 @@
 
       // Guardamos solo los campos necesarios para poder repintar sin red
       const items = data.items.slice(0, MAX_POSTS).map(
-        ({ title, link, pubDate, description, enclosure, thumbnail }) =>
-          ({ title, link, pubDate, description, enclosure, thumbnail })
+        ({ title, link, pubDate, description }) => //, enclosure, thumbnail
+          ({ title, link, pubDate, description }) //, enclosure, thumbnail
       );
       cacheSet("posts", items);
       pintarPublicaciones(items);

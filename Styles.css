@@ -78,6 +78,7 @@
   margin: 0 0 10px;
   color: var(--tn-muted);
   font-size: 0.95rem;
+  padding-left: 10px;
 }
 
 .tn-meta {
@@ -86,6 +87,7 @@
   gap: 14px;
   font-size: 0.88rem;
   color: var(--tn-muted);
+  padding-left: 8px;
 }
 
 .tn-link {
@@ -132,8 +134,9 @@
 .tn-posts {
   display: grid;
   gap: 18px;
-  max-width: 620px;
-  margin: 0 auto;
+  width: 100%;
+  /*max-width: 620px;
+  margin: 0 auto;*/
 }
 
 .tn-post {
@@ -187,3 +190,54 @@
   font-size: 0.9rem;
   color: var(--tn-muted);
 }
+
+.tn-post__caption .tn-hashtag {
+  color: var(--tn-green);
+  font-weight: 500;
+}
+
+.tn-tabs {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin-top: 24px;
+  padding: 4px;
+  background: #f4f5f6;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+
+.tn-tab {
+  padding: 10px 28px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #6b7280;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.tn-tab.is-active,
+.tn-tab[aria-selected="true"] {
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.tn-kpi--link {
+  display: flex; /* o el display que ya tenga .tn-kpi */
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tn-kpi--link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
