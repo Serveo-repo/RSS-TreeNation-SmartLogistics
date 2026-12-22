@@ -1,11 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bosque en Tree-Nation</title>
+  <link rel="stylesheet" href="Styles.css">
+</head>
+<body>
+
 <article class="tn-profile" aria-label="Perfil del bosque">
-  <div class="tn-banner" style="--banner-url: url('https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1400&q=80');"></div>
+  <div class="tn-banner"></div>
 
   <div class="tn-container">
     <header class="tn-header">
-        <link rel="stylesheet" href="Styles.css">
       <div class="tn-avatar-wrap">
-        <img class="tn-avatar" src="assets/perfil-bosque.png" alt="Logo del bosque">
+        <img class="tn-avatar" src="assets/Serveo_logo.webp" alt="Logo del bosque">
       </div>
 
       <div class="tn-identity">
@@ -23,14 +32,11 @@
       </div>
     </header>
 
+    <!-- KPIs: se rellenan desde la API de Tree-Nation (el "—" es el estado antes de cargar) -->
     <section class="tn-kpis" aria-label="Indicadores del bosque">
       <div class="tn-kpi">
         <span class="tn-kpi__label">Árboles</span>
-        <strong class="tn-kpi__value" id="kpi-trees">86</strong>
-      </div>
-      <div class="tn-kpi">
-        <span class="tn-kpi__label">Este mes</span>
-        <strong class="tn-kpi__value" id="kpi-month">—</strong>
+        <strong class="tn-kpi__value" id="kpi-trees">—</strong>
       </div>
       <div class="tn-kpi">
         <span class="tn-kpi__label">CO₂ compensado</span>
@@ -38,34 +44,60 @@
       </div>
     </section>
 
+    <!-- Publicaciones: se sustituye este texto por las del RSS en cuanto llegan -->
     <section class="tn-feed" aria-label="Publicaciones de árboles plantados">
       <div id="forest-posts" class="tn-posts">
-        <!-- Ejemplo visual alineado con la captura -->
-        <article class="tn-post">
-          <div class="tn-post__head">
-            <p class="tn-post__summary">
-              <strong>LOGISTICS</strong> plantó <a href="#">3 Árboles</a>
-            </p>
-            <span class="tn-post__badge">3 🌳</span>
-          </div>
-          <img class="tn-post__media" src="assets/plantacion-ejemplo.jpg" alt="Plantación de árboles" loading="lazy">
-          <p class="tn-post__caption">Siembra comunitaria registrada en el perfil.</p>
-        </article>
+        <p style="text-align:center;opacity:.7;font-size:.9rem;">Cargando publicaciones…</p>
       </div>
     </section>
   </div>
 </article>
 
+
 <script>
-  const SLUG = "smart-logistics";
-  const COUNTER_URL = `https://tree-nation.com/api/forests/${SLUG}/tree_counter`;
-  const MONTH_URL   = `https://tree-nation.com/api/forests/${SLUG}/tree_counter/month`;
-  const RSS_URL     = `https://tree-nation.com/rss/profile/${SLUG}/updates`;
-  const RSS2JSON    = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(RSS_URL)}`;
-  const RECARGA_MS  = 24 * 60 * 60 * 1000;
+  /* ═══════════════════════════════════════════════════════════════
+     1. CONFIGURACIÓN
+     Lo único que habría que tocar si cambia el bosque o los tiempos.
+     ═══════════════════════════════════════════════════════════════ */
 
-  const fmt = (n) => Number.isFinite(Number(n)) ? Number(n).toLocaleString("es-ES") : "—";
+  const SLUG = "smart-logistics";   // identificador del bosque en la URL del perfil
+                                    // (ahora solo lo usa el RSS; se deja por si en el futuro
+                                    //  se consume otro endpoint de la API que funcione por slug)
+  const ID   = "580179";            // ID numérico de usuario: con él se obtienen los 2 KPIs
 
+  // Endpoint público de Tree-Nation (no necesita token). Una sola llamada devuelve ambos KPIs:
+  //   -> { id, co2_compensated_tons, tree_count }
+  const FOREST_URL = `https://tree-nation.com/api/forests/${ID}`;
+
+  // Feed RSS con las publicaciones del bosque, convertido a JSON con rss2json
+  // (el navegador no puede leer el RSS directamente por CORS)
+  const RSS_URL  = `https://tree-nation.com/rss/profile/${SLUG}/updates`;
+  const RSS2JSON = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(RSS_URL)}`;
+
+  const RECARGA_MS = 6 * 60 * 60 * 1000;  // refresca todo cada 6 horas
+  const MAX_POSTS  = 6;                    // nº máximo de publicaciones a mostrar
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     2. UTILIDADES
+     Funciones pequeñas de apoyo: formato de números/fechas, limpieza
+     de texto, seguridad y caché.
+     ═══════════════════════════════════════════════════════════════ */
+
+  // Número con separador de miles español: 1234 -> "1.234". Si no es número, "—"
+  const fmt = (n) =>
+    Number.isFinite(Number(n)) ? Number(n).toLocaleString("es-ES") : "—";
+
+  // CO₂: la API lo da en toneladas. Si es menos de 1 t se muestra en kg
+  // para que se lea mejor (0,42 t -> "420 kg"; 3,5 t -> "3,5 t")
+  function fmtCO2(toneladas) {
+    const t = Number(toneladas);
+    if (!Number.isFinite(t)) return "—";
+    if (t >= 1) return t.toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " t";
+    return Math.round(t * 1000).toLocaleString("es-ES") + " kg";
+  }
+
+  // Fecha corta en español: "12 jun 2026"
   function formatearFecha(pubDate) {
     if (!pubDate) return "";
     const d = new Date(pubDate);
@@ -73,6 +105,7 @@
     return d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
   }
 
+  // Quita las etiquetas HTML de la descripción del RSS y el pie "(Feed generated with…)"
   function limpiarTexto(html) {
     const tmp = document.createElement("div");
     tmp.innerHTML = html || "";
@@ -81,12 +114,22 @@
       .trim();
   }
 
+  // Escapa caracteres especiales para insertar texto externo en el HTML sin riesgos
   function escHtml(s) {
     return String(s ?? "")
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  // Solo acepta enlaces http/https (descarta "javascript:" y similares)
+  function urlSegura(u) {
+    try {
+      const x = new URL(u, location.href);
+      return (x.protocol === "http:" || x.protocol === "https:") ? x.href : "#";
+    } catch (_) { return "#"; }
+  }
+
+  // Busca la imagen de una publicación: enclosure -> thumbnail -> primera <img> del texto
   function extraerImagen(item, resumenHtml) {
     if (item.enclosure && item.enclosure.link) return item.enclosure.link;
     if (item.thumbnail) return item.thumbnail;
@@ -96,58 +139,130 @@
     return img ? img.getAttribute("src") : "";
   }
 
+  // Caché en el navegador: guarda el último dato correcto para mostrarlo si falla la red
+  const cacheSet = (k, v) => { try { localStorage.setItem("tn_" + k, JSON.stringify(v)); } catch (_) {} };
+  const cacheGet = (k)    => { try { return JSON.parse(localStorage.getItem("tn_" + k)); } catch (_) { return null; } };
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     3. KPIs (árboles totales y CO₂)
+     ═══════════════════════════════════════════════════════════════ */
+
+  // Escribe un KPI en su tarjeta. Si el valor no es un número válido, no toca la tarjeta
+  // y devuelve false (así el otro KPI no se ve afectado).
+  //   idElem  -> id del elemento HTML donde se escribe
+  //   valor   -> dato recibido de la API
+  //   formato -> función que lo convierte en texto ("1.234", "420 kg"…)
+  function pintarKpi(idElem, valor, formato) {
+    if (valor === null || valor === undefined || !Number.isFinite(Number(valor))) return false;
+    document.getElementById(idElem).textContent = formato(valor);
+    cacheSet(idElem, valor);                   // guarda el dato bueno para usarlo sin red
+    return true;
+  }
+
+  // Una sola llamada a la API trae los dos KPIs (árboles y CO₂).
   async function cargarContadores() {
-    for (const [url, id] of [[COUNTER_URL, "kpi-trees"], [MONTH_URL, "kpi-month"]]) {
-      try {
-        const resp = await fetch(url, { headers: { Accept: "application/json" } });
-        if (!resp.ok) continue;
-        const data = await resp.json();
-        const val = data.total ?? data.tree_count ?? data.count ?? Object.values(data)[0];
-        if (val !== undefined) document.getElementById(id).textContent = fmt(val);
-      } catch (_) {
-        // Si CORS bloquea el contador en navegador, conserva el valor inicial del HTML
-      }
+    try {
+      const resp = await fetch(FOREST_URL, { headers: { Accept: "application/json" } });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const d = await resp.json();
+
+      // Árboles totales
+      const okArboles = pintarKpi("kpi-trees", d.tree_count, fmt);
+
+      // CO₂: la doc llama al campo co2_compensated_tons; se acepta también
+      // co2_compensated por si Tree-Nation lo renombra
+      const okCO2 = pintarKpi("kpi-co2", d.co2_compensated_tons ?? d.co2_compensated, fmtCO2);
+
+      if (!okArboles || !okCO2) throw new Error("Respuesta incompleta");
+    } catch (e) {
+      console.warn("[Tree-Nation KPI]", e);
+
+      // Sin red o respuesta rara: se muestran los últimos valores guardados.
+      // Solo se rellena lo que aún está en "—", para no pisar un dato bueno recién pintado.
+      const rellenar = (idElem, formato) => {
+        const el = document.getElementById(idElem);
+        const guardado = cacheGet(idElem);
+        if (el.textContent.trim() === "—" && guardado !== null) el.textContent = formato(guardado);
+      };
+      rellenar("kpi-trees", fmt);
+      rellenar("kpi-co2", fmtCO2);
+      // si tampoco hay caché, se queda el "—"
     }
   }
 
-  async function cargarPublicaciones() {
-    const container = document.getElementById("forest-posts");
+
+  /* ═══════════════════════════════════════════════════════════════
+     4. PUBLICACIONES (RSS)
+     ═══════════════════════════════════════════════════════════════ */
+
+  // Dibuja las tarjetas de publicaciones a partir de una lista de items del RSS
+  function pintarPublicaciones(items) {
+    const container  = document.getElementById("forest-posts");
     const forestName = document.getElementById("forest-name")?.textContent.trim() || "Bosque";
 
+    // Sin datos (ni red ni caché): mensaje en vez de dejar la zona vacía
+    if (!items.length) {
+      container.innerHTML =
+        `<p style="text-align:center;opacity:.7;font-size:.9rem;">No hay publicaciones disponibles ahora mismo.</p>`;
+      return;
+    }
+
+    container.innerHTML = items.slice(0, MAX_POSTS).map((item) => {
+      const titulo  = item.title || "Publicación";
+      const link    = urlSegura(item.link);
+      const fecha   = formatearFecha(item.pubDate);
+      const resumen = limpiarTexto(item.description);
+      const img     = extraerImagen(item, item.description);
+
+      // Si el título dice "3 árboles"/"3 trees", saca el número para la insignia 🌳
+      const matchTrees = titulo.match(/(\d+)\s*(árbol|arbol|tree)/i);
+
+      return `
+        <article class="tn-post">
+          <div class="tn-post__head">
+            <div>
+              <p class="tn-post__summary">
+                <strong>${escHtml(forestName)}</strong> ·
+                <a href="${escHtml(link)}" target="_blank" rel="noopener">${escHtml(titulo)}</a>
+              </p>
+              ${fecha ? `<span class="tn-post__date">${escHtml(fecha)}</span>` : ""}
+            </div>
+            ${matchTrees ? `<span class="tn-post__badge">${escHtml(matchTrees[1])} 🌳</span>` : ""}
+          </div>
+          ${img ? `<img class="tn-post__media" src="${escHtml(urlSegura(img))}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+          ${resumen ? `<p class="tn-post__caption">${escHtml(resumen)}</p>` : ""}
+        </article>
+      `;
+    }).join("");
+  }
+
+  // Descarga el feed, lo guarda en caché y lo pinta. Si falla, pinta lo guardado.
+  async function cargarPublicaciones() {
     try {
       const resp = await fetch(RSS2JSON, { cache: "no-store" });
       const data = await resp.json();
-      if (data.status !== "ok" || !Array.isArray(data.items) || !data.items.length) return;
+      if (data.status !== "ok" || !Array.isArray(data.items) || !data.items.length)
+        throw new Error("Feed vacío o no disponible");
 
-      container.innerHTML = data.items.slice(0, 6).map((item) => {
-        const titulo = item.title || "Publicación";
-        const link = item.link || "#";
-        const fecha = formatearFecha(item.pubDate);
-        const resumen = limpiarTexto(item.description);
-        const img = extraerImagen(item, item.description);
-        const matchTrees = titulo.match(/(\d+)\s*(árbol|arbol|tree)/i);
-
-        return `
-          <article class="tn-post">
-            <div class="tn-post__head">
-              <div>
-                <p class="tn-post__summary">
-                  <strong>${escHtml(forestName)}</strong> ·
-                  <a href="${escHtml(link)}" target="_blank" rel="noopener">${escHtml(titulo)}</a>
-                </p>
-                ${fecha ? `<span class="tn-post__date">${escHtml(fecha)}</span>` : ""}
-              </div>
-              ${matchTrees ? `<span class="tn-post__badge">${escHtml(matchTrees[1])} 🌳</span>` : ""}
-            </div>
-            ${img ? `<img class="tn-post__media" src="${escHtml(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
-            ${resumen ? `<p class="tn-post__caption">${escHtml(resumen)}</p>` : ""}
-          </article>
-        `;
-      }).join("");
+      // Guardamos solo los campos necesarios para poder repintar sin red
+      const items = data.items.slice(0, MAX_POSTS).map(
+        ({ title, link, pubDate, description, enclosure, thumbnail }) =>
+          ({ title, link, pubDate, description, enclosure, thumbnail })
+      );
+      cacheSet("posts", items);
+      pintarPublicaciones(items);
     } catch (e) {
       console.warn("[Tree-Nation RSS]", e);
+      pintarPublicaciones(cacheGet("posts") || []);
     }
   }
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     5. ARRANQUE
+     Carga todo al abrir la página y lo repite cada RECARGA_MS.
+     ═══════════════════════════════════════════════════════════════ */
 
   function actualizarTodo() {
     cargarContadores();
@@ -157,3 +272,6 @@
   actualizarTodo();
   setInterval(actualizarTodo, RECARGA_MS);
 </script>
+
+</body>
+</html>
